@@ -1,13 +1,28 @@
 import QuotaCore
 import SwiftUI
 
-struct ToastView: View {
+struct ToastView: View, Equatable {
     let service: ServiceID
     let display: RingDisplay
     let price: Double?
     let checking: Bool
     let notice: String?
-    let now: Date
+    /// Made from the time beforehand, so two toasts that read the same are equal.
+    let age: String?
+
+    init(service: ServiceID, display: RingDisplay, price: Double?, checking: Bool, notice: String?, now: Date) {
+        self.service = service
+        self.display = display
+        self.price = price
+        self.checking = checking
+        self.notice = notice
+        age = display.reading.map { Wording.age($0, now: now) }
+    }
+
+    nonisolated static func == (one: ToastView, other: ToastView) -> Bool {
+        one.service == other.service && one.display == other.display && one.price == other.price
+            && one.checking == other.checking && one.notice == other.notice && one.age == other.age
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -31,7 +46,7 @@ struct ToastView: View {
                 if display.problem == nil && reading.ringFraction == nil {
                     Text("The ring fills once the plan size is known").foregroundStyle(.white.opacity(0.7))
                 }
-                Text(checking ? "Checking now" : Wording.age(reading, now: now))
+                Text(checking ? "Checking now" : age ?? "")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
             }
         }

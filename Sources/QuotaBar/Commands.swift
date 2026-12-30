@@ -103,9 +103,9 @@ enum Commands {
             guard let helper = rest.dropFirst().first.flatMap(Prompts.Helper.init) else {
                 throw ReaderError.failed("Name the app that will run the check: claude, chatgpt or polar")
             }
-            if service == .midjourney {
+            if service.limitsTools {
                 FileHandle.standardError.write(
-                    Data("Midjourney's terms ban automated tools. A daily check could get the account blocked.\n".utf8))
+                    Data("\(service.displayName)'s terms limit automated tools. A daily check could get the account blocked.\n".utf8))
             }
             print(Prompts.daily(service, helper: helper, command: path))
         case "help", "--help": print(help)

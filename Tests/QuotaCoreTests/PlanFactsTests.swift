@@ -341,7 +341,7 @@ let december = [
         #expect(ServiceID.order(from: []) == ServiceID.allCases)
         #expect(
             ServiceID.order(from: ["polar", "gone", "polar", "claude"]) == [
-                .polar, .claude, .chatgpt, .higgsfield, .elevenlabs, .midjourney,
+                .polar, .claude, .chatgpt, .higgsfield, .elevenlabs, .midjourney, .magnific,
             ])
     }
 

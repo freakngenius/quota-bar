@@ -6,7 +6,7 @@ A small Mac bar that shows what is left of each AI subscription you pay for. One
 
 ![Quota Bar with seven rings and the details for Claude. The numbers are examples.](Assets/quota-bar.png)
 
-Claude, ChatGPT, Higgsfield, Polar, ElevenLabs and Midjourney are built in. Switch off the ones you do not have. For anything else, tell Claude or ChatGPT what you pay for and it adds it for you.
+Claude, ChatGPT, Higgsfield, Polar, ElevenLabs, Midjourney and Magnific are built in. Switch off the ones you do not have. For anything else, tell Claude or ChatGPT what you pay for and it adds it for you.
 
 Made with ❤️ by [Kyle Kesterson](https://www.demystified.ai). MIT licensed: use it, change it, make your own.
 
@@ -48,10 +48,11 @@ The script builds the app and puts it in /Applications. Settings opens on the fi
 | Polar | Its billing page, once a day by a Polar task | Settings > Polar > **Connect** |
 | ElevenLabs | Its API, every 5 minutes | Create a key with only User read access and paste it into Settings |
 | Midjourney | Hours you type, or a daily check | See the warning below |
+| Magnific | Tokens you type, or a daily check. It covers accounts on magnific.ai, not magnific.com | Type your plan's tokens, because the page shows only what is left. See the warning below |
 
 **Polar checks cost Polar credits.** The first one measured cost 16.7 credits.
 
-**Midjourney's terms ban automated tools.** A daily check could get your account blocked. It is off until you turn it on.
+**Midjourney's terms ban automated tools, and Magnific's limit them.** A daily check could get your account blocked. It is off until you turn it on.
 
 ## Use it
 

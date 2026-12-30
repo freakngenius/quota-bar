@@ -41,10 +41,13 @@ public enum Prompts {
 
     /// Asks an AI app to create the daily check for one service.
     public static func daily(_ service: ServiceID, helper: Helper, command: String) -> String {
-        let look = service.custom?.look_for ?? (service == .midjourney ? "Remaining Fast hours, under Usage details" : nil)
+        let builtIn: [ServiceID: String] = [
+            .midjourney: "\"Remaining Fast hours\" under Usage details", .magnific: "\"Tokens\" under Account Details",
+        ]
+        let look = service.custom?.look_for.map { "\"\($0)\"" } ?? builtIn[service]
         let read = """
             1. Open \(service.usageURL.absoluteString) in my browser, where I am signed in to \(service.displayName).
-            2. Find my remaining \(service.unit)\(look.map { ", shown as \"\($0)\"" } ?? "").
+            2. Find my remaining \(service.unit)\(look.map { ", shown as \($0)" } ?? "").
             3. This is read-only. \(Page.readOnly) If the page asks for a sign-in or a check that you are human, stop and tell me.
             4. Write one line of JSON with only numbers and a date, and null for anything the page does not show:
                \(Page.form)

@@ -13,10 +13,12 @@ public struct ServiceID: Hashable, Sendable {
         var home: String
         /// Mac apps to open first, best match first. Empty means the service only has a website here.
         var apps: [String] = []
-        /// Polar and Midjourney are read once a day by a Polar task. The rest are polled.
+        /// Read once a day by a Polar task. The rest are polled.
         var daily = false
         var unit = "credits"
         var label = "Credits"
+        /// The terms ban or limit automated tools, so a daily check waits for the person's own yes.
+        var limitsTools = false
     }
 
     private init(_ id: String, _ builtIn: BuiltIn) {
@@ -61,10 +63,16 @@ public struct ServiceID: Hashable, Sendable {
         "midjourney",
         BuiltIn(
             name: "Midjourney", usage: "https://www.midjourney.com/account", home: "https://www.midjourney.com", daily: true,
-            unit: "hours", label: "Fast time"))
+            unit: "hours", label: "Fast time", limitsTools: true))
+    /// The older magnific.ai accounts, which count tokens. Accounts on magnific.com are separate and are not read.
+    public static let magnific = ServiceID(
+        "magnific",
+        BuiltIn(
+            name: "Magnific", usage: "https://magnific.ai/account/", home: "https://magnific.ai/editor/", daily: true,
+            unit: "tokens", label: "Tokens", limitsTools: true))
 
     /// The built-in services.
-    public static let allCases: [ServiceID] = [.claude, .chatgpt, .higgsfield, .polar, .elevenlabs, .midjourney]
+    public static let allCases: [ServiceID] = [.claude, .chatgpt, .higgsfield, .polar, .elevenlabs, .midjourney, .magnific]
 
     public static func == (first: ServiceID, second: ServiceID) -> Bool { first.rawValue == second.rawValue }
     public func hash(into hasher: inout Hasher) { hasher.combine(rawValue) }
@@ -75,6 +83,7 @@ public struct ServiceID: Hashable, Sendable {
     public var appIDs: [String] { builtIn?.apps ?? [custom?.app].compactMap { $0 } }
     public var isDaily: Bool { builtIn?.daily ?? (custom?.source != .api) }
     public var unit: String { builtIn?.unit ?? custom?.unit ?? "credits" }
+    public var limitsTools: Bool { builtIn?.limitsTools ?? false }
     var windowLabel: String { builtIn?.label ?? (unit.prefix(1).uppercased() + unit.dropFirst()) }
     /// Whether the app can read this one through Polar.
     public var usesPolar: Bool { builtIn?.daily ?? (custom?.source == .page) }

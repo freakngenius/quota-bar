@@ -10,6 +10,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bar: NSPanel?
     private var barView: BarView?
     private var toast: NSPanel?
+    private var shownToast: ToastView?
+    private(set) var toastDraws = 0
+    /// The live check runs the real windows without showing them, so it cannot be mistaken for the person's own bar.
+    private let unseen: Bool
     private var hovered: RingView?
     private var settings: NSWindow?
     private var watch: AnyCancellable?
@@ -20,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastTurn: (before: NSRect, after: NSRect)?
     private var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
-    init(store: UsageStore, accounts: Accounts) {
+    init(store: UsageStore, accounts: Accounts, unseen: Bool = false) {
+        self.unseen = unseen
         options = BarOptions(store: store)
         self.store = store
         self.accounts = accounts
@@ -35,9 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
+        // Moving along the rings hides and shows the toast quickly. A fade in between looks like a flicker.
+        panel.animationBehavior = .none
+        if unseen { hide(panel) }
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         return panel
+    }
+
+    private func hide(_ window: NSWindow) {
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -53,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         view.onOpen = { [weak self] in self?.open($0.target) }
         view.onPin = { [weak self] in self?.togglePin() }
+        // The real mouse must not take part in the live check.
+        if unseen { view.trackingAreas.forEach(view.removeTrackingArea) }
         let bar = panel(view, level: .floating)
         bar.setAccessibilityLabel("Quota Bar")
         self.bar = bar
@@ -80,7 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             // The mouse can leave a pinned bar without an exit event when the desktop changes.
-            MainActor.assumeIsolated { self?.barView?.clearHover() }
+            MainActor.assumeIsolated {
+                guard let self, !self.unseen else { return }
+                self.barView?.clearHover()
+            }
         }
         DistributedNotificationCenter.default().addObserver(
             forName: Commands.changed(scope), object: nil, queue: .main
@@ -162,19 +180,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.hovered(ring.service)
     }
 
+    /// Draws only when something in the toast changed. The store also announces changes of other services.
     private func showToast() {
         guard let ring = hovered, let bar else { return }
-        let view = NSHostingView(
-            rootView: ToastView(
-                service: ring.service, display: store.display(ring.service), price: store.preferences.price(ring.service),
-                checking: store.isRunning(ring.service), notice: notice, now: Date()))
-        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        // Until an account has given its first answer there is nothing to tell.
+        guard notice != nil || store.states[ring.service] != .waiting else {
+            toast?.orderOut(nil)
+            return
+        }
+        let content = ToastView(
+            service: ring.service, display: store.display(ring.service), price: store.preferences.price(ring.service),
+            checking: store.isRunning(ring.service), notice: notice, now: Date())
+        if toast?.isVisible == true, content == shownToast { return }
+        let view = NSHostingView(rootView: content)
+        // A part of a point would leave a see-through line at the edge.
+        let fitting = view.fittingSize
+        let size = NSSize(width: fitting.width.rounded(.up), height: fitting.height.rounded(.up))
+        view.sizingOptions = []
+        view.frame = NSRect(origin: .zero, size: size)
         let toast = self.toast ?? panel(view, level: .popUpMenu)
         self.toast = toast
         toast.ignoresMouseEvents = true
-        toast.contentView = view
         let area = (bar.screen ?? NSScreen.main)?.visibleFrame ?? .zero
-        let size = view.frame.size
         var origin: CGPoint
         if options.vertical {
             let right = bar.frame.maxX + 6
@@ -188,8 +215,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             origin = CGPoint(
                 x: min(max(x, area.minX + 4), area.maxX - size.width - 4), y: below >= area.minY ? below : bar.frame.maxY + 6)
         }
-        toast.setFrame(NSRect(origin: origin, size: size), display: true)
-        toast.orderFrontRegardless()
+        // The size changes first, so the old text is never stretched into the new frame.
+        toast.setFrame(NSRect(origin: CGPoint(x: origin.x.rounded(), y: origin.y.rounded()), size: size), display: false)
+        toast.contentView = view
+        toast.displayIfNeeded()
+        toast.invalidateShadow()
+        shownToast = content
+        toastDraws += 1
+        if !toast.isVisible { toast.orderFrontRegardless() }
     }
 
     private func item(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem {
@@ -259,7 +292,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     hovered === ring && toast?.isVisible == true && onScreen && clear && milliseconds < 250, "\(milliseconds) ms")
             }
         }
+        check("the check stays out of sight", bar.alphaValue == 0 && bar.ignoresMouseEvents)
         checkToasts("horizontal")
+        point(at: view.rings[1])
+        let draws = toastDraws
+        for _ in 0..<5 {
+            redraw()
+            store.objectWillChange.send()
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        check("an unchanged toast is not drawn again", toastDraws == draws && toast?.isVisible == true, "\(toastDraws - draws) times")
+        store.accountChanged(.claude)
+        point(at: view.rings.first { $0.service == .claude }!)
+        check("no toast while an account signs in", store.states[.claude] == .waiting && toast?.isVisible == false)
+        let answer = Date().addingTimeInterval(40)
+        while store.states[.claude] == .waiting, Date() < answer { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .milliseconds(100))
+        check("its toast comes with the first answer", store.states[.claude] != .waiting && toast?.isVisible == true)
         await driveOptions(folder, view, check, checkToasts)
         await driveServices(folder, view, check)
         if let menu = view.menu {
@@ -362,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let width = view.frame.width
         options.setOn(.midjourney, false)
         await settle()
-        check("a service that is off leaves the bar", view.rings.count == 5 && view.frame.width == width - 28, "")
+        check("a service that is off leaves the bar", view.rings.count == ServiceID.allCases.count - 1 && view.frame.width == width - 28, "")
         options.setOn(.midjourney, true)
         await settle()
         check("it returns to its place", view.rings.map(\.service) == ServiceID.allCases, "")
@@ -376,7 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 #"Here it is: {"id":"demo","name":"Demo","website":"https://example.com","unit":"tokens","source":"report"}"#)
             await settle()
             let demo = ServiceID(store.preferences.customServices[0])
-            check("a pasted definition adds a ring", view.rings.last?.service == demo && view.rings.count == 7, "")
+            check("a pasted definition adds a ring", view.rings.last?.service == demo && view.rings.count == ServiceID.allCases.count + 1, "")
             check("it waits for numbers", store.states[demo] == .needsSetup("Waiting for the first daily report"), "")
             try store.report(demo, #"{"left": 40, "total": 100, "price": 9, "resets_on": null}"#)
             await settle()
@@ -384,7 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try Report.save(view, scale: 6, to: folder.appending(path: "added-bar.png"))
             accounts.remove(demo)
             await settle()
-            check("removing it takes the ring away", view.rings.count == 6 && store.preferences.customServices.isEmpty, "")
+            check("removing it takes the ring away", view.rings.count == ServiceID.allCases.count && store.preferences.customServices.isEmpty, "")
         } catch { check("adding a subscription", false, "\(error)") }
     }
 
@@ -397,7 +446,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Opens on the desktop in use instead of switching to the one it was on last.
             window.collectionBehavior = .moveToActiveSpace
             window.center()
+            if unseen { hide(window) }
             settings = window
+        }
+        if unseen {
+            settings?.orderFrontRegardless()
+            return
         }
         NSApp.activate()
         settings?.makeKeyAndOrderFront(nil)
@@ -424,6 +478,7 @@ let store = UsageStore(
         .higgsfield: HiggsfieldReader(client: higgsfield, preferences: preferences),
         .polar: PolarPageReader(service: .polar, client: polar, preferences: preferences),
         .midjourney: PolarPageReader(service: .midjourney, client: polar, preferences: preferences),
+        .magnific: PolarPageReader(service: .magnific, client: polar, preferences: preferences),
     ],
     lookups: [.higgsfield: PolarPageReader(service: .higgsfield, client: polar, preferences: preferences)],
     startsLookups: !endsAtOnce,
@@ -449,7 +504,8 @@ if arguments.contains("--diagnose") {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let delegate = AppDelegate(
-        store: store, accounts: Accounts(store: store, secrets: secrets, clients: [.higgsfield: higgsfield, .polar: polar]))
+        store: store, accounts: Accounts(store: store, secrets: secrets, clients: [.higgsfield: higgsfield, .polar: polar]),
+        unseen: arguments.contains("--drive"))
     app.delegate = delegate
     // Needs a test profile, because quitting early could abandon a real paid check.
     if profile != nil, let index = arguments.firstIndex(of: "--drive"), arguments.indices.contains(index + 1) {

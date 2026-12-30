@@ -168,6 +168,18 @@ private func scratch() -> Preferences { scratchPreferences() }
         #expect(store.services == ServiceID.allCases && store.states[suno] == nil && preferences.savedReading(suno) == nil)
     }
 
+    /// The account page shows the tokens left and nothing else.
+    @Test func magnificNeedsAYesAndUsesTheTypedPlan() throws {
+        let preferences = scratch()
+        let store = UsageStore(readers: [.magnific: FailingReader()], preferences: preferences, clock: { now })
+        #expect(!store.isDue(.magnific) && store.states[.magnific] == .needsSetup("Enter tokens or turn on the daily check in Settings"))
+        preferences.setAllowance(.magnific, 2000)
+        try store.report(.magnific, #"{"left": 500, "used": null, "total": null, "price": null, "resets_on": null}"#)
+        #expect(store.display(.magnific).fraction == 0.25 && store.display(.magnific).reading?.windows[0].unit == "tokens")
+        preferences.setDailyCheck(.magnific, true)
+        #expect(store.isDue(.magnific))
+    }
+
     @Test func reportsNeedANumberAndADailyService() {
         let preferences = scratch()
         #expect(throws: ReaderError.self) { try UsageStore.report(.midjourney, "about 5 hours", preferences: preferences, now: Date()) }

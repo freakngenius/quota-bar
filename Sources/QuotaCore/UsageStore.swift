@@ -115,6 +115,7 @@ public final class UsageStore: ObservableObject {
         return switch service {
         case .polar: .needsSetup("Connect Polar in Settings")
         case .midjourney: .needsSetup("Enter Fast hours or turn on the daily check in Settings")
+        case .magnific: .needsSetup("Enter tokens or turn on the daily check in Settings")
         default:
             .needsSetup(service.usesPolar ? "Turn on the daily check in Settings" : "Waiting for the first daily report")
         }

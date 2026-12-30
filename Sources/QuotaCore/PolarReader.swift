@@ -18,6 +18,7 @@ public struct PolarPageReader: UsageReader {
         switch service {
         case .polar: "Polar's own Settings > Billing page (or \(service.usageURL.absoluteString)) and read my credits"
         case .midjourney: "\(service.usageURL.absoluteString) and read my Fast time in hours, shown under Usage details as Remaining Fast hours"
+        case .magnific: "\(service.usageURL.absoluteString) and read my remaining tokens, shown under Account Details as Tokens"
         case _ where service.custom != nil:
             "\(service.usageURL.absoluteString) and read my remaining \(service.unit)"
                 + (service.custom?.look_for.map { ", shown as \"\($0)\"" } ?? "")

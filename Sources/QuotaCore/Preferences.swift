@@ -59,10 +59,10 @@ public final class Preferences: @unchecked Sendable {
     public func typedRenewalDay(_ service: ServiceID) -> Int? { store.object(forKey: key("renewalDay", service)) as? Int }
     public func setRenewalDay(_ service: ServiceID, _ value: Int?) { store.set(value, forKey: key("renewalDay", service)) }
 
-    /// Polar's own daily check and Higgsfield's one-time price lookup are on once connected. Midjourney's check starts
-    /// off because its terms ban automated tools. An added page starts off because each check costs credits.
+    /// Polar's own daily check and Higgsfield's one-time price lookup are on once connected. A check starts
+    /// off where the terms limit automated tools. An added page starts off because each check costs credits.
     public func dailyCheck(_ service: ServiceID) -> Bool {
-        store.object(forKey: key("dailyCheck", service)) as? Bool ?? (service != .midjourney && service.custom == nil)
+        store.object(forKey: key("dailyCheck", service)) as? Bool ?? (!service.limitsTools && service.custom == nil)
     }
     public func setDailyCheck(_ service: ServiceID, _ value: Bool) { store.set(value, forKey: key("dailyCheck", service)) }
 

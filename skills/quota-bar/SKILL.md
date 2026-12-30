@@ -36,7 +36,7 @@ QB="/Applications/Quota Bar.app/Contents/MacOS/QuotaBar"
 
 ## 2. Ask which subscriptions they have
 
-These six are built in: Claude, ChatGPT, Higgsfield, Polar, ElevenLabs, Midjourney. Ask which of them the person pays for, and what else they pay for. Then switch off the ones they do not have:
+These seven are built in: Claude, ChatGPT, Higgsfield, Polar, ElevenLabs, Midjourney, Magnific. Ask which of them the person pays for, and what else they pay for. Then switch off the ones they do not have:
 
 ```bash
 "$QB" off midjourney
@@ -54,6 +54,7 @@ These six are built in: Claude, ChatGPT, Higgsfield, Polar, ElevenLabs, Midjourn
 | Polar | The Polar browser and a browser sign-in | Same, under Polar |
 | ElevenLabs | An API key with only **User: read** access | The person creates it at https://elevenlabs.io/app/developers/api-keys and pastes it into Settings |
 | Midjourney | Typed hours, or a daily check | The person decides. Midjourney's terms ban automated tools, and a check could get the account blocked |
+| Magnific | Typed tokens, or a daily check. Only for accounts on magnific.ai | The person types the plan's tokens, and decides about the check. Magnific's terms limit automated tools |
 
 If `status` says to install Claude Code or Codex although it is installed, the app did not find it. Link it to a folder that the app searches, and use `codex` the same way:
 

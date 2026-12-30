@@ -87,8 +87,6 @@ struct SettingsView: View {
     @State private var definition = ""
     @State private var added: (text: String, worked: Bool)?
     @State private var removing: ServiceID?
-    @State private var hoursLeft: Double?
-    @State private var hoursTotal: Double?
     @State private var version = 0
 
     private var preferences: Preferences { accounts.store.preferences }
@@ -196,19 +194,27 @@ struct SettingsView: View {
                     byHand {
                         price(.midjourney)
                         renewal(.midjourney)
-                        TextField("Fast hours left", value: $hoursLeft, format: .number, prompt: Text("Not set"))
-                        TextField("Fast hours in plan", value: $hoursTotal, format: .number, prompt: Text("Not set"))
-                        Button("Save hours") {
-                            guard let hoursLeft else { return }
-                            accounts.store.enter(.midjourney, left: hoursLeft, total: hoursTotal)
-                        }
+                        TypedBalance(store: store, service: .midjourney, name: "Fast hours")
+                    }
+                }
+            }
+            if options.isOn(.magnific) {
+                Section("Magnific") {
+                    daily(.magnific, "Check once a day with Polar")
+                    note("Magnific's terms limit automated tools. A daily check by Polar could get your account blocked, and each check costs Polar credits.")
+                    note("For accounts on magnific.ai. Its page shows only the tokens left, so type your plan's tokens, price and renewal day below.")
+                    handOff(.magnific)
+                    plan(.magnific)
+                    byHand {
+                        price(.magnific)
+                        renewal(.magnific)
+                        TypedBalance(store: store, service: .magnific, name: "Tokens")
                     }
                 }
             }
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 620)
-        .onAppear { hoursTotal = preferences.typedAllowance(.midjourney) }
     }
 
     @ViewBuilder private func addedSection(_ service: ServiceID, _ custom: CustomService) -> some View {
@@ -362,6 +368,30 @@ struct SettingsView: View {
             }
         }
         problem(service)
+    }
+}
+
+/// What is left and the size of the plan, typed by the person.
+private struct TypedBalance: View {
+    let store: UsageStore
+    let service: ServiceID
+    let name: String
+    @State private var left: Double?
+    @State private var total: Double?
+
+    var body: some View {
+        TextField("\(name) left", value: $left, format: .number, prompt: Text("Not set"))
+        TextField("\(name) in plan", value: $total, format: .number, prompt: Text("Not set"))
+            .onAppear { total = store.preferences.typedAllowance(service) }
+        Button("Save \(service.unit)") {
+            if let left {
+                store.enter(service, left: left, total: total)
+            } else {
+                // The size alone still helps a daily check, which only finds what is left.
+                store.preferences.setAllowance(service, total)
+                store.settingsChanged(service)
+            }
+        }
     }
 }
 
