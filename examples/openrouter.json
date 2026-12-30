@@ -1,0 +1,14 @@
+{
+  "id": "openrouter",
+  "name": "OpenRouter",
+  "website": "https://openrouter.ai/settings/credits",
+  "unit": "dollars",
+  "source": "api",
+  "api": {
+    "url": "https://openrouter.ai/api/v1/credits",
+    "key_header": "Authorization",
+    "key_prefix": "Bearer ",
+    "used": "data.total_usage",
+    "total": "data.total_credits"
+  }
+}

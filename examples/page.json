@@ -1,0 +1,8 @@
+{
+  "id": "cursor",
+  "name": "Cursor",
+  "website": "https://cursor.com/dashboard",
+  "unit": "requests",
+  "source": "page",
+  "look_for": "Included requests remaining"
+}

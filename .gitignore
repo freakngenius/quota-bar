@@ -1,0 +1,7 @@
+.build/
+dist/
+.DS_Store
+.env*
+# Local build notes and agent settings
+.agent/
+.claude/
